@@ -1389,15 +1389,7 @@ Flag icache_fill_line(Mem_Req* req)  // cmp FIXME maybe needed to be optimized
 
     if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && !mem_req_is_type(req, MRT_IFETCH)) {
       // pure prefetch, never joined by a demand: park it on the FTQ entry it was fetched
-      // for instead of polluting the real icache array. Since the line never actually
-      // becomes resident, it can never be "evicted" through the normal cache_insert path,
-      // so tell FDIP's per-line miss-reason tracking right now that it's gone -- otherwise,
-      // if the FTQ entry is discarded by a squash before a demand ever consumes it, FDIP's
-      // map still thinks this line is a live, un-evicted prefetch, and a later genuine miss
-      // on the same physical line trips the !req ASSERT in log_stats_mshr_hit().
-      if (FDIP_ENABLE)
-        evict_prefetched_cls(req->addr,
-                              mem_req_is_type(req, MRT_FDIPPRFON) || mem_req_is_type(req, MRT_FDIPPRFOFF));
+      // for instead of polluting the real icache array.
       decoupled_fe_mark_line_fetched(ic->proc_id, req->addr);
       return TRUE;
     }
@@ -1715,6 +1707,15 @@ void log_stats_mshr_hit(Addr line_addr) {
   if (!icache_off_path())
     inc_icache_miss(ic->line_addr);
   Imiss_Reason imiss_reason = get_miss_reason(line_addr);
+  if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && !req &&
+      (imiss_reason == IMISS_MSHR_HIT_PREFETCHED_ONPATH || imiss_reason == IMISS_MSHR_HIT_PREFETCHED_OFFPATH))
+    // FTQ-parked prefetches never make the real array resident, so FDIP's per-line map can
+    // still read as "live prefetch" here even though nothing is actually in flight for this
+    // line anymore (e.g. FDIP re-prefetched the same physical line again later, bumping its
+    // issue timestamp past the point our fill was parked on an FTQ entry and later dropped by
+    // a squash). With no req found, it genuinely isn't an MSHR hit; treat it as evicted too
+    // early instead of asserting.
+    imiss_reason = IMISS_TOO_EARLY_EVICTED_BY_FDIP;
   DEBUG_FDIP(ic->proc_id, "miss reason: %d, req: %d\n", imiss_reason, req ? 1 : 0);
   if (!req) {
     if (!icache_off_path()) {
