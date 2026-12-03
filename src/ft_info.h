@@ -60,6 +60,11 @@ typedef struct FT_Info_Dynamic_struct {
   uint64_t FT_id;
 
   Flag contains_fake_nop;
+
+  // set once a non-demand icache prefetch delivers this FT's line; checked
+  // by ft_arbitration() so a later demand fetch can serve it without ever
+  // issuing a miss request
+  Flag icache_data_ready;
 } FT_Info_Dynamic;
 
 struct FT_Info_struct {

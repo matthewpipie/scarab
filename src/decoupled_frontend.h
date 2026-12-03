@@ -211,6 +211,9 @@ uint64_t decoupled_fe_ftq_num_ops(Decoupled_FE* dfe);
 uint64_t decoupled_fe_ftq_num_fts(Decoupled_FE* dfe);
 /* Whether a fetch target for this icache line is in the core's main FTQ (PDIP dedup) */
 Flag decoupled_fe_ftq_has_line(uns proc_id, Addr line_addr);
+/* Marks every live FTQ entry covering this icache line as having its data ready, so a
+   later demand fetch can serve it without issuing a miss request. */
+void decoupled_fe_mark_line_fetched(uns proc_id, Addr line_addr);
 Flag lookahead_buffer_can_fetch_op(uns proc_id);
 FT* lookahead_buffer_get_FT(uns proc_id, uint64_t ptr_pos);
 uint64_t lookahead_buffer_rdptr(uns proc_id);
@@ -274,6 +277,7 @@ struct Decoupled_FE {
   FT* pop_ft();
   uns new_ftq_iter();
   bool ftq_has_line(Addr line_addr);
+  void mark_line_fetched(Addr line_addr);
   Op* ftq_iter_get(uns iter_idx, bool* end_of_ft);
   Op* ftq_iter_get_next(uns iter_idx, bool* end_of_ft);
   FT* ftq_iter_ft(uns iter_idx);

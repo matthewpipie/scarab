@@ -68,6 +68,8 @@ bool ft_is_off_path(FT* ft);
 bool ft_recovery_addr_is_consecutive(FT* ft, Addr next_start);
 void assert_ft_after_recovery(uns8 proc_id, Op* op, Addr recovery_fetch_addr);
 void ft_free_op(Op* op);
+/* True once a non-demand icache prefetch has delivered this FT's line. */
+bool ft_icache_data_ready(FT* ft);
 
 #ifdef __cplusplus
 }  // extern "C"
@@ -136,6 +138,8 @@ struct FT {
   bool get_first_op_off_path() const { return ft_info.dynamic_info.first_op_off_path; }
   bool get_contains_fake_nop() const { return ft_info.dynamic_info.contains_fake_nop; }
   bool get_length() const { return ft_info.static_info.length; }
+  bool get_icache_data_ready() const { return ft_info.dynamic_info.icache_data_ready; }
+  void set_icache_data_ready() { ft_info.dynamic_info.icache_data_ready = TRUE; }
   uint64_t get_op_pos() const { return op_pos; }
   void set_prebuilt(bool val) { is_prebuilt = val; }
   bool get_is_prebuilt() const { return is_prebuilt; }

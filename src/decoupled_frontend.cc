@@ -172,6 +172,10 @@ Flag decoupled_fe_ftq_has_line(uns proc_id, Addr line_addr) {
   return per_core_dfe[proc_id][MAIN_BP]->ftq_has_line(line_addr);
 }
 
+void decoupled_fe_mark_line_fetched(uns proc_id, Addr line_addr) {
+  per_core_dfe[proc_id][MAIN_BP]->mark_line_fetched(line_addr);
+}
+
 void decoupled_fe_retire(Op* op, int op_proc_id, uns64 inst_uid) {
   ASSERT(0, g_dfe->get_bp_id() == MAIN_BP);
   g_dfe->retire(op, op_proc_id, inst_uid);
@@ -805,6 +809,12 @@ bool Decoupled_FE::ftq_has_line(Addr line_addr) {
     if (ROUND_DOWN(ft->get_start_addr(), (Addr)ICACHE_LINE_SIZE) == line_addr)
       return true;
   return false;
+}
+
+void Decoupled_FE::mark_line_fetched(Addr line_addr) {
+  for (FT* ft : ftq)
+    if (ROUND_DOWN(ft->get_start_addr(), (Addr)ICACHE_LINE_SIZE) == line_addr)
+      ft->set_icache_data_ready();
 }
 
 void Decoupled_FE::bp_sync_from_main() {

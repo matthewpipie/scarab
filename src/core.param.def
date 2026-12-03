@@ -206,6 +206,10 @@ DEF_PARAM(die_on_mem_block_thresh, DIE_ON_MEM_BLOCK_THRESH, uns, uns, 0, )
 DEF_PARAM(die_on_mem_block_core, DIE_ON_MEM_BLOCK_CORE, uns, uns, 0, )
 
 DEF_PARAM(icache_fetch_across_fetch_target, ICACHE_FETCH_ACROSS_FETCH_TARGET, Flag, Flag, TRUE, )
+/* Non-demand icache prefetch fills are parked on the FTQ entry they were fetched for instead of
+   the real icache array; a later demand fetch serves straight from the FTQ entry (and promotes
+   the line into the real array) instead of issuing a miss request. */
+DEF_PARAM(ftq_icache_prefetch_buffer_enable, FTQ_ICACHE_PREFETCH_BUFFER_ENABLE, Flag, Flag, FALSE, )
 DEF_PARAM(uop_cache_fetch_across_fetch_target, UOP_CACHE_FETCH_ACROSS_FETCH_TARGET, Flag, Flag, TRUE, )
 DEF_PARAM(fetch_off_path_ops, FETCH_OFF_PATH_OPS, Flag, Flag, TRUE, )
 DEF_PARAM(wp_collect_stats, WP_COLLECT_STATS, Flag, Flag, TRUE, )

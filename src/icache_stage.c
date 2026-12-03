@@ -613,6 +613,31 @@ FT_Arbitration_Result ft_arbitration() {
 
       return FT_HIT_ICACHE;
     } else {
+      // uop cache miss and icache miss: if a non-demand prefetch already delivered this FT's
+      // line, it was parked on the FTQ entry instead of the real array -- serve it from there
+      // and promote the line into the real array now that a demand wants it.
+      Inst_Info** ftq_pref_line = NULL;
+      Addr ftq_pref_repl_line_addr;
+      if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && ft_icache_data_ready(ft))
+        ftq_pref_line = icache_insert_line(NULL, ic->fetch_addr, &ic->line_addr, &ftq_pref_repl_line_addr);
+
+      if (ftq_pref_line) {
+        ic->line = ftq_pref_line;
+        if (!ic->off_path) {
+          STAT_EVENT(ic->proc_id, FT_UOP_CACHE_MISS_ICACHE_HIT_ON_PATH);
+        } else {
+          STAT_EVENT(ic->proc_id, FT_UOP_CACHE_MISS_ICACHE_HIT_OFF_PATH);
+        }
+        STAT_EVENT(ic->proc_id, ICACHE_HIT_FROM_FTQ_PREFETCH);
+        icache_hit_events();
+
+        ft_op_buffer_fill_from_ft(ic, ft);
+        if (PC_PROFILE)
+          pcprof_fetch(ic->fetch_addr, ic->off_path, FALSE, TRUE);
+
+        return FT_HIT_ICACHE;
+      }
+
       // uop cache miss and icache miss
       if (!ic->off_path) {
         STAT_EVENT(ic->proc_id, FT_UOP_CACHE_MISS_ICACHE_MISS_ON_PATH);
@@ -1359,6 +1384,13 @@ Flag icache_fill_line(Mem_Req* req)  // cmp FIXME maybe needed to be optimized
             hexstr64(pref_line_addr), hexstr64s(req->addr));
       STAT_EVENT(ic->proc_id, IC_PREF_CACHE_FILL);
 
+      return TRUE;
+    }
+
+    if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && !mem_req_is_type(req, MRT_IFETCH)) {
+      // pure prefetch, never joined by a demand: park it on the FTQ entry it was fetched
+      // for instead of polluting the real icache array.
+      decoupled_fe_mark_line_fetched(ic->proc_id, req->addr);
       return TRUE;
     }
 

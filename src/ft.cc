@@ -597,6 +597,10 @@ FT_Info ft_get_ft_info(FT* ft) {
   return ft->get_ft_info();
 }
 
+bool ft_icache_data_ready(FT* ft) {
+  return ft->get_icache_data_ready();
+}
+
 bool ft_is_off_path(FT* ft) {
   return ft->get_ops().back()->off_path;
 }
