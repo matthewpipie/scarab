@@ -1389,7 +1389,15 @@ Flag icache_fill_line(Mem_Req* req)  // cmp FIXME maybe needed to be optimized
 
     if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && !mem_req_is_type(req, MRT_IFETCH)) {
       // pure prefetch, never joined by a demand: park it on the FTQ entry it was fetched
-      // for instead of polluting the real icache array.
+      // for instead of polluting the real icache array. Since the line never actually
+      // becomes resident, it can never be "evicted" through the normal cache_insert path,
+      // so tell FDIP's per-line miss-reason tracking right now that it's gone -- otherwise,
+      // if the FTQ entry is discarded by a squash before a demand ever consumes it, FDIP's
+      // map still thinks this line is a live, un-evicted prefetch, and a later genuine miss
+      // on the same physical line trips the !req ASSERT in log_stats_mshr_hit().
+      if (FDIP_ENABLE)
+        evict_prefetched_cls(req->addr,
+                              mem_req_is_type(req, MRT_FDIPPRFON) || mem_req_is_type(req, MRT_FDIPPRFOFF));
       decoupled_fe_mark_line_fetched(ic->proc_id, req->addr);
       return TRUE;
     }
