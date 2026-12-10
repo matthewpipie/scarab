@@ -522,6 +522,15 @@ static Addr bp_predict_op_impl(Bp_Data* bp_data, Op* op, uns bp_id, uns br_num, 
         bp_pred_info->pred = TAKEN;
         bp_pred_info->pred_npc = pred_target;
         STAT_EVENT_BP_SPLIT_PATH(op, BR_CORRECT);
+      } else if (CFI_KNOWN_TARGET_RESTEER_ENABLE) {
+        // Direct branch: a BAC-style check computes the true target straight from the
+        // instruction bytes (already available the moment this op exists), independent
+        // of BTB state -- no recovery is actually needed.
+        bp_pred_info->recovery_point = RECOVER_AT_NONE;
+        bp_pred_info->pred = TAKEN;
+        bp_pred_info->pred_npc = op->oracle_info.npc;
+        STAT_EVENT_BP_SPLIT_PATH(op, BR_RECOVER);
+        STAT_EVENT(op->proc_id, CFI_KNOWN_TARGET_RESTEER_BR);
       } else {
         bp_pred_info->recovery_point = RECOVER_AT_DECODE;
         bp_pred_info->pred = NOT_TAKEN;
@@ -651,10 +660,14 @@ static Addr bp_predict_op_impl(Bp_Data* bp_data, Op* op, uns bp_id, uns br_num, 
               bp_pred_info->recovery_point == RECOVER_AT_EXEC, op->btb_pred_info->no_target, pred_target,
               op->oracle_info.npc);
 
-        bp_pred_info->recovery_point = RECOVER_AT_DECODE;
-        bp_pred_info->pred = NOT_TAKEN;
-        bp_pred_info->pred_npc = pc_plus_offset;
+        bp_pred_info->recovery_point = CFI_KNOWN_TARGET_RESTEER_ENABLE ? RECOVER_AT_NONE : RECOVER_AT_DECODE;
+        bp_pred_info->pred = CFI_KNOWN_TARGET_RESTEER_ENABLE ? TAKEN : NOT_TAKEN;
+        // Direct call: same BAC-style reasoning as CF_BR -- the true target is already
+        // available from the instruction bytes, independent of BTB state.
+        bp_pred_info->pred_npc = CFI_KNOWN_TARGET_RESTEER_ENABLE ? op->oracle_info.npc : pc_plus_offset;
         STAT_EVENT_BP_SPLIT_PATH(op, CALL_RECOVER);
+        if (CFI_KNOWN_TARGET_RESTEER_ENABLE)
+          STAT_EVENT(op->proc_id, CFI_KNOWN_TARGET_RESTEER_CALL);
       }
       break;
 
@@ -782,14 +795,22 @@ static Addr bp_predict_op_impl(Bp_Data* bp_data, Op* op, uns bp_id, uns br_num, 
       } else if (crs_reuse)
         pred_target = op->bp_pred_l0.crs_target;
       if (pred_target == 0) {  // RAS Underflow
-        bp_pred_info->recovery_point = RECOVER_AT_EXEC;
+        // The RAS is already popped (or known empty) by FT-build time, so a dedicated
+        // early-resteer check can catch this mismatch at decode instead of waiting for
+        // exec -- the actual redirect target still comes from oracle_info.npc via
+        // bp_sched_recovery(), not from pred_npc, so leaving pred_npc "wrong" here is safe.
+        bp_pred_info->recovery_point = CFI_KNOWN_TARGET_RESTEER_ENABLE ? RECOVER_AT_DECODE : RECOVER_AT_EXEC;
         bp_pred_info->pred_npc = pc_plus_offset;
         bp_pred_info->pred = NOT_TAKEN;
         STAT_EVENT_BP_SPLIT_PATH(op, RET_RECOVER_UFLOW);
+        if (CFI_KNOWN_TARGET_RESTEER_ENABLE)
+          STAT_EVENT(op->proc_id, CFI_KNOWN_TARGET_RESTEER_RET);
       } else if (pred_target != op->oracle_info.npc) {
-        bp_pred_info->recovery_point = RECOVER_AT_EXEC;
+        bp_pred_info->recovery_point = CFI_KNOWN_TARGET_RESTEER_ENABLE ? RECOVER_AT_DECODE : RECOVER_AT_EXEC;
         bp_pred_info->pred_npc = pred_target;
         STAT_EVENT_BP_SPLIT_PATH(op, RET_RECOVER);
+        if (CFI_KNOWN_TARGET_RESTEER_ENABLE)
+          STAT_EVENT(op->proc_id, CFI_KNOWN_TARGET_RESTEER_RET);
       } else {
         bp_pred_info->recovery_point = RECOVER_AT_NONE;
         bp_pred_info->pred_npc = pred_target;

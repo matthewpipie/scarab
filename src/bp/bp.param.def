@@ -250,3 +250,10 @@ DEF_PARAM(  h2p_track_icall           , H2P_TRACK_ICALL           , Flag    , Fl
 DEF_PARAM(  h2p_track_ret             , H2P_TRACK_RET             , Flag    , Flag       , FALSE      ,        )
 
 DEF_PARAM( tagescl64kb_perfect_tag    , TAGESCL64KB_PERFECT_TAG   , Flag    , Flag       , FALSE      ,        )
+
+/* Models a dedicated early-resteer capacity for the only CFI types whose true target is
+   knowable without waiting on BTB/IBP state or execution: direct CALL/unconditional JMP
+   (target is in the instruction bytes, so these are always corrected with zero recovery --
+   RECOVER_AT_NONE) and RET (target comes from the RAS, so a RAS/oracle mismatch is still a
+   genuine misprediction, but can be caught at decode instead of exec). */
+DEF_PARAM( cfi_known_target_resteer_enable , CFI_KNOWN_TARGET_RESTEER_ENABLE , Flag , Flag , FALSE , )

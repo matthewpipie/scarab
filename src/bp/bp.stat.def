@@ -1807,3 +1807,10 @@ DEF_STAT(  TAGE2L_OVERRIDE_CORRECT,          COUNT, NO_RATIO  )
 DEF_STAT(  TAGE2L_OVERRIDE_WRONG,            COUNT, NO_RATIO  )
 DEF_STAT(  TAGE2L_WRITEBACKS,                COUNT, NO_RATIO  )
 DEF_STAT(  TAGE2L_L2_EVICTIONS,              COUNT, NO_RATIO  )
+
+/* CFI_KNOWN_TARGET_RESTEER_ENABLE: known-target CFI mispredictions caught by a dedicated
+   early check instead of BTB/exec resolution. BR/CALL are fully eliminated (zero recovery);
+   RET is still a real misprediction, just caught at decode instead of exec. */
+DEF_STAT(  CFI_KNOWN_TARGET_RESTEER_BR,      COUNT, NO_RATIO  )
+DEF_STAT(  CFI_KNOWN_TARGET_RESTEER_CALL,    COUNT, NO_RATIO  )
+DEF_STAT(  CFI_KNOWN_TARGET_RESTEER_RET,     COUNT, NO_RATIO  )
