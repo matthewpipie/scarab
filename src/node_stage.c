@@ -580,6 +580,18 @@ void node_retire() {
 
     op_set_retire_cycle(op, cycle_count);
 
+    // A fetch target's first op committing means this code is definitely useful (on-path,
+    // retired). Re-issue a plain, non-redirecting prefetch for its icache line -- a fire-and-
+    // forget refill that goes nowhere except to refresh the FTQ-parked-prefetch data (or the
+    // real array) for that line. Checked before ft_free_op() below so the FT is still valid
+    // even for a single-op FT, where the first op is also the last.
+    if (FT_COMMIT_REFETCH_ENABLE && op->parent_FT && ft_is_first_op(op->parent_FT, op)) {
+      Addr ft_commit_refetch_line_addr = ROUND_DOWN(op->inst->addr, (Addr)ICACHE_LINE_SIZE);
+      STAT_EVENT(op->proc_id, FT_COMMIT_REFETCH_ISSUED);
+      new_mem_req(MRT_IPRF, op->proc_id, ft_commit_refetch_line_addr, ICACHE_LINE_SIZE, 0, NULL, instr_fill_line,
+                  unique_count, 0);
+    }
+
     // free the previous register entries with same architectural destination
     reg_file_commit(op);
 

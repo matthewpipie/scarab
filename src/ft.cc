@@ -601,6 +601,10 @@ bool ft_icache_data_ready(FT* ft) {
   return ft->get_icache_data_ready();
 }
 
+bool ft_is_first_op(FT* ft, Op* op) {
+  return ft->get_first_op() == op;
+}
+
 bool ft_is_off_path(FT* ft) {
   return ft->get_ops().back()->off_path;
 }

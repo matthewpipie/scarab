@@ -70,6 +70,7 @@ void assert_ft_after_recovery(uns8 proc_id, Op* op, Addr recovery_fetch_addr);
 void ft_free_op(Op* op);
 /* True once a non-demand icache prefetch has delivered this FT's line. */
 bool ft_icache_data_ready(FT* ft);
+bool ft_is_first_op(FT* ft, Op* op);
 
 #ifdef __cplusplus
 }  // extern "C"
