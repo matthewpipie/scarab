@@ -94,8 +94,8 @@ typedef struct Icache_Stage_struct {
   uns8 proc_id;
   /* two data paths: */
   /* uops fetched from uop cache go to uopc_sd, otherwise sd */
-  Stage_Data sd; /* stage interface data */
-  List lookups;  /* FTs whose icache lookup is in flight, oldest first (Icache_Lookup) */
+  Stage_Data sd;     /* stage interface data */
+  List lookups;      /* FTs whose icache lookup is in flight, oldest first (Icache_Lookup) */
   Decoupled_FE* dfe; /* the FTQ the icache follows to start lookups */
   uns ftq_iter;      /* first op of the next FT to start its lookup */
   uns8 lookups_per_cycle_count;
@@ -110,12 +110,13 @@ typedef struct Icache_Stage_struct {
   uns64 fetch_barrier_inst_uid;
   Counter fetch_barrier_op_num;
 
-  Inst_Info** line; /* pointer to current line on a hit */
-  Addr line_addr;   /* address of the last cache line hit */
-  Addr fetch_addr;  /* address to fetch or fetching */
-  void* ft_op_buffer; /* opaque std::vector-backed FT op buffer */
-  Flag off_path;     /* is the icache fetching on the correct path? */
-  Flag back_on_path; /* did a recovery happen to put the machine back on path? */
+  Inst_Info** line;          /* pointer to current line on a hit */
+  Addr line_addr;            /* address of the last cache line hit */
+  Addr fetch_addr;           /* address to fetch or fetching */
+  void* ft_op_buffer;        /* opaque std::vector-backed FT op buffer */
+  void* prefetch_line_table; /* opaque hash+FIFO table of the last N FDIP-prefetched lines */
+  Flag off_path;             /* is the icache fetching on the correct path? */
+  Flag back_on_path;         /* did a recovery happen to put the machine back on path? */
 
   Counter rdy_cycle; /* cycle that the henry icache will return data (only used in henry model) */
 

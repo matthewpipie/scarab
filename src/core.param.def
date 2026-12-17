@@ -214,6 +214,15 @@ DEF_PARAM(ftq_icache_prefetch_buffer_enable, FTQ_ICACHE_PREFETCH_BUFFER_ENABLE, 
    its icache line. The refill goes nowhere except to refresh the FTQ-parked-prefetch data (or
    the real array) for that line -- it never creates a new FTQ entry or touches fetch steering. */
 DEF_PARAM(ft_commit_refetch_enable, FT_COMMIT_REFETCH_ENABLE, Flag, Flag, FALSE, )
+/* A hash table (FIFO-bounded to the last N cache lines) keyed by cache-line address, filled
+   only by FDIP prefetches that actually missed the icache's own residency filter (so a filter
+   hit, i.e. the line was already resident, never enters this table). A line found here is
+   served without the real icache array ever being touched -- unlike
+   FTQ_ICACHE_PREFETCH_BUFFER_ENABLE's per-FT flag, this table is keyed globally by address and
+   outlives any single FT, so it survives FTQ squashes that would otherwise discard
+   already-arrived prefetch data along with the flushed FT. */
+DEF_PARAM(fdip_prefetch_line_table_enable, FDIP_PREFETCH_LINE_TABLE_ENABLE, Flag, Flag, FALSE, )
+DEF_PARAM(fdip_prefetch_line_table_size, FDIP_PREFETCH_LINE_TABLE_SIZE, uns, uns, 64, )
 DEF_PARAM(uop_cache_fetch_across_fetch_target, UOP_CACHE_FETCH_ACROSS_FETCH_TARGET, Flag, Flag, TRUE, )
 DEF_PARAM(fetch_off_path_ops, FETCH_OFF_PATH_OPS, Flag, Flag, TRUE, )
 DEF_PARAM(wp_collect_stats, WP_COLLECT_STATS, Flag, Flag, TRUE, )

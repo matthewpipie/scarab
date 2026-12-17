@@ -72,6 +72,7 @@
 #include "map.h"
 #include "op_pool.h"
 #include "pcprof.h"
+#include "prefetch_line_table.h"
 #include "sim.h"
 #include "statistics.h"
 #include "thread.h"
@@ -159,6 +160,7 @@ void init_icache_stage(uns8 proc_id, const char* name) {
   init_list(&ic->lookups, "IC LOOKUPS", sizeof(Icache_Lookup), TRUE);
   ft_op_buffer_init(ic);
   ft_op_buffer_reset(ic);
+  prefetch_line_table_init(ic);
 
   /* initialize the cache structure */
   init_cache(&ic->icache, "ICACHE", ICACHE_SIZE, ICACHE_ASSOC, ICACHE_LINE_SIZE, 0, REPL_TRUE_LRU);
@@ -561,11 +563,22 @@ FT_Arbitration_Result ft_arbitration() {
     // look up uop cache
     Flag ft_in_uop_cache = uop_cache_lookup_ft_and_fill_lookup_buffer(ft_info, ic->off_path);
 
+    // a line still resident in the last-N FDIP-prefetched-line table is served straight from
+    // there -- it never touches the real array at all (not even to promote it), and does not
+    // count as an icache access or miss.
+    Addr fetch_line_addr = ROUND_DOWN(ic->fetch_addr, (Addr)ICACHE_LINE_SIZE);
+    Flag pref_table_attempted =
+        !ft_in_uop_cache && FDIP_PREFETCH_LINE_TABLE_ENABLE && prefetch_line_table_contains(ic, fetch_line_addr);
+
     // if a non-demand prefetch already delivered this FT's line, it was parked on the FTQ
     // entry instead of the real array -- serve it from there without ever probing the real
     // array, and promote the line into the real array now that a demand wants it.
-    Flag ftq_pref_attempted = !ft_in_uop_cache && FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && ft_icache_data_ready(ft);
-    if (ftq_pref_attempted) {
+    Flag ftq_pref_attempted =
+        !ft_in_uop_cache && !pref_table_attempted && FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && ft_icache_data_ready(ft);
+    if (pref_table_attempted) {
+      ic->line = (Inst_Info**)INIT_CACHE_DATA_VALUE;
+      ic->line_addr = fetch_line_addr;
+    } else if (ftq_pref_attempted) {
       Addr ftq_pref_repl_line_addr;
       ic->line = icache_insert_line(NULL, ic->fetch_addr, &ic->line_addr, &ftq_pref_repl_line_addr);
     } else if (!ft_in_uop_cache || ALWAYS_LOOKUP_ICACHE) {
@@ -606,8 +619,9 @@ FT_Arbitration_Result ft_arbitration() {
 
       return FT_HIT_UOP_CACHE;
     } else if (ic->line) {
-      // uop cache miss, icache hit -- either a real array hit, or an FTQ-parked prefetch
-      // promoted into the real array just above
+      // uop cache miss, icache hit -- a real array hit, an FTQ-parked prefetch promoted into
+      // the real array just above, or a hit in the FDIP prefetch-line table (real array
+      // untouched)
       if (!ic->off_path) {
         STAT_EVENT(ic->proc_id, FT_UOP_CACHE_MISS_ICACHE_HIT_ON_PATH);
       } else {
@@ -615,6 +629,8 @@ FT_Arbitration_Result ft_arbitration() {
       }
       if (ftq_pref_attempted)
         STAT_EVENT(ic->proc_id, ICACHE_HIT_FROM_FTQ_PREFETCH);
+      if (pref_table_attempted)
+        STAT_EVENT(ic->proc_id, ICACHE_HIT_FROM_PREFETCH_LINE_TABLE);
       icache_hit_events();
 
       ft_op_buffer_fill_from_ft(ic, ft);
@@ -1370,6 +1386,14 @@ Flag icache_fill_line(Mem_Req* req)  // cmp FIXME maybe needed to be optimized
       STAT_EVENT(ic->proc_id, IC_PREF_CACHE_FILL);
 
       return TRUE;
+    }
+
+    // Only a genuine FDIP prefetch request fills the table -- a prefetch candidate that
+    // instead hit pref_issue()'s own residency filter (the line was already resident) never
+    // reaches a mem_req or this callback at all, so it never gets here either.
+    if (FDIP_PREFETCH_LINE_TABLE_ENABLE &&
+        (mem_req_is_type(req, MRT_FDIPPRFON) || mem_req_is_type(req, MRT_FDIPPRFOFF))) {
+      prefetch_line_table_insert(ic, req->addr);
     }
 
     if (FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && !mem_req_is_type(req, MRT_IFETCH)) {

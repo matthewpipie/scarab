@@ -82,6 +82,9 @@ DEF_STAT(  ICACHE_HIT_BY_FDIP_OFFPATH            , DIST  , NO_RATIO  )
 /* FTQ_ICACHE_PREFETCH_BUFFER_ENABLE: an FT whose line was already delivered by a non-demand
    prefetch parked on the FTQ entry, served without issuing a miss request. */
 DEF_STAT(  ICACHE_HIT_FROM_FTQ_PREFETCH           , COUNT , NO_RATIO  )
+/* FDIP_PREFETCH_LINE_TABLE_ENABLE: an FT whose line was found in the last-N FDIP-prefetched-line
+   table, served without touching the real icache array at all. */
+DEF_STAT(  ICACHE_HIT_FROM_PREFETCH_LINE_TABLE     , COUNT , NO_RATIO  )
 
 /* FT_COMMIT_REFETCH_ENABLE: a fetch target's first op committed, triggering a non-redirecting
    refetch prefetch for its icache line. */
