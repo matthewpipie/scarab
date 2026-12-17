@@ -563,24 +563,20 @@ FT_Arbitration_Result ft_arbitration() {
     // look up uop cache
     Flag ft_in_uop_cache = uop_cache_lookup_ft_and_fill_lookup_buffer(ft_info, ic->off_path);
 
-    // a line still resident in the last-N FDIP-prefetched-line table is served straight from
-    // there -- it never touches the real array at all (not even to promote it), and does not
-    // count as an icache access or miss.
+    // a line still resident in the last-N FDIP-prefetched-line table, or already delivered to
+    // this FT by a non-demand prefetch and parked on the FTQ entry, is served straight from
+    // there -- neither case ever touches the real array (not even to promote it), and neither
+    // counts as an icache access or miss. Only a genuine demand miss going through the normal
+    // fill path earns a line a slot in the real array; prefetch-sourced data never does, so it
+    // can never evict something a demand actually cares about.
     Addr fetch_line_addr = ROUND_DOWN(ic->fetch_addr, (Addr)ICACHE_LINE_SIZE);
     Flag pref_table_attempted =
         !ft_in_uop_cache && FDIP_PREFETCH_LINE_TABLE_ENABLE && prefetch_line_table_contains(ic, fetch_line_addr);
-
-    // if a non-demand prefetch already delivered this FT's line, it was parked on the FTQ
-    // entry instead of the real array -- serve it from there without ever probing the real
-    // array, and promote the line into the real array now that a demand wants it.
     Flag ftq_pref_attempted =
         !ft_in_uop_cache && !pref_table_attempted && FTQ_ICACHE_PREFETCH_BUFFER_ENABLE && ft_icache_data_ready(ft);
-    if (pref_table_attempted) {
+    if (pref_table_attempted || ftq_pref_attempted) {
       ic->line = (Inst_Info**)INIT_CACHE_DATA_VALUE;
       ic->line_addr = fetch_line_addr;
-    } else if (ftq_pref_attempted) {
-      Addr ftq_pref_repl_line_addr;
-      ic->line = icache_insert_line(NULL, ic->fetch_addr, &ic->line_addr, &ftq_pref_repl_line_addr);
     } else if (!ft_in_uop_cache || ALWAYS_LOOKUP_ICACHE) {
       // look up icache if uop miss (inlcuding when uop cache disabled) or if requested
       ic->line = lookup_icache();
@@ -619,9 +615,9 @@ FT_Arbitration_Result ft_arbitration() {
 
       return FT_HIT_UOP_CACHE;
     } else if (ic->line) {
-      // uop cache miss, icache hit -- a real array hit, an FTQ-parked prefetch promoted into
-      // the real array just above, or a hit in the FDIP prefetch-line table (real array
-      // untouched)
+      // uop cache miss, icache hit -- a real array hit, or a hit served straight from the
+      // FTQ-parked prefetch flag or the FDIP prefetch-line table (real array untouched by
+      // either)
       if (!ic->off_path) {
         STAT_EVENT(ic->proc_id, FT_UOP_CACHE_MISS_ICACHE_HIT_ON_PATH);
       } else {
